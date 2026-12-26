@@ -594,6 +594,7 @@
 
 <script>
 const DEFAULT_GIST_ID = "bf1180d432fe41ee981e54343cb0c682";
+const CLOUD_READER_URL = "https://ysl-alan.github.io/bili-reader/";
 const EMBEDDED_ITEMS = null;
 const PAGE_SIZE = 30;
 
@@ -607,6 +608,7 @@ let syncCfg = { gistId: DEFAULT_GIST_ID, token: "" };
 let userState = { read: new Set(), star: new Set(), drop: new Set(), updatedAt: "" };
 let ui = { q: "", status: "unread", tier: "all", cluster: "all", sort: "added_desc", page: 1 };
 let pushTimer = null;
+let lastSyncMs = 0;
 
 function loadLocal() {
   try {
@@ -671,27 +673,35 @@ async function fetchFromGist(loadDataToo = false) {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const gist = await res.json();
 
-    // Load data if cloud shell mode (ITEMS empty)
-    if (loadDataToo && !ITEMS.length && gist.files && gist.files["bili_data.json"]) {
-      const f = gist.files["bili_data.json"];
-      let rawText = f.content || "";
-      if (f.truncated && f.raw_url) {
-        const rr = await fetch(f.raw_url, { cache: "no-store" });
-        rawText = await rr.text();
-      }
-      const parsed = JSON.parse(rawText);
-      if (Array.isArray(parsed)) {
-        ITEMS = parsed;
-        initIndexAndClusters();
+    // Load data if cloud shell mode (ITEMS empty): prefer single z_bili_data.json (fast gzip CDN via raw_url)
+    if (loadDataToo && !ITEMS.length && gist.files) {
+      const dataFile = gist.files["z_bili_data.json"] || gist.files["bili_data.json"];
+      if (dataFile) {
+        let rawText = dataFile.content || "";
+        if ((dataFile.truncated || !rawText) && dataFile.raw_url) {
+          const rr = await fetch(dataFile.raw_url, { cache: "no-store" });
+          if (!rr.ok) throw new Error(`DATA HTTP ${rr.status}`);
+          rawText = await rr.text();
+        }
+        const parsed = JSON.parse(rawText);
+        if (Array.isArray(parsed) && parsed.length) {
+          ITEMS = parsed;
+          initIndexAndClusters();
+        }
       }
     }
 
-    // Merge remote state safely (union? wait: allow unchecking! Use remote if remote exists & newer or first pull)
-    if (gist.files && gist.files["bili_state.json"]) {
-      const sf = gist.files["bili_state.json"];
-      const remote = JSON.parse(sf.content || "{}");
+    // Load synced read/star/drop state from 00_bili_state.json (always alphabetically first -> inline, plus raw_url fallback)
+    const sf = gist.files && (gist.files["00_bili_state.json"] || gist.files["bili_state.json"]);
+    if (sf) {
+      let stateText = sf.content || "";
+      if ((sf.truncated || !stateText) && sf.raw_url) {
+        const sr = await fetch(sf.raw_url, { cache: "no-store" });
+        if (!sr.ok) throw new Error(`STATE HTTP ${sr.status}`);
+        stateText = await sr.text();
+      }
+      const remote = JSON.parse(stateText || "{}");
       if (Array.isArray(remote.read)) {
-        // On explicit pull or initial load, trust remote state (unless local has unsynced legacy items on empty remote)
         if (remote.read.length === 0 && userState.read.size > 0 && !remote.updated_at) {
           schedulePush();
         } else {
@@ -703,6 +713,7 @@ async function fetchFromGist(loadDataToo = false) {
         }
       }
     }
+    lastSyncMs = Date.now();
     const tStr = new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
     setSyncStatus("ok", `☁️ 已同步 ${tStr}`);
     render();
@@ -728,7 +739,7 @@ async function pushToGist() {
   try {
     const payload = {
       files: {
-        "bili_state.json": {
+        "00_bili_state.json": {
           content: JSON.stringify({
             read: [...userState.read],
             star: [...userState.star],
@@ -748,6 +759,7 @@ async function pushToGist() {
       body: JSON.stringify(payload)
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    lastSyncMs = Date.now();
     const tStr = new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
     setSyncStatus("ok", `☁️ 已同步 ${tStr}`);
   } catch (err) {
@@ -1035,7 +1047,8 @@ document.getElementById("btnCopyMagic").addEventListener("click", async () => {
   const g = document.getElementById("inpGistId").value.trim();
   const t = document.getElementById("inpToken").value.trim();
   if (!g || !t) { document.getElementById("syncMsg").textContent = "请先填好 Gist ID 和 Token。"; return; }
-  const magic = `${location.origin}${location.pathname}#g=${encodeURIComponent(g)}&t=${encodeURIComponent(t)}`;
+  const baseUrl = location.protocol.startsWith("http") ? `${location.origin}${location.pathname}` : CLOUD_READER_URL;
+  const magic = `${baseUrl}#g=${encodeURIComponent(g)}&t=${encodeURIComponent(t)}`;
   try { await navigator.clipboard.writeText(magic); document.getElementById("syncMsg").textContent = "✓ 已复制手机一键链接（切勿发给他人，打开后会自动清除地址栏参数）。"; }
   catch { prompt("手动复制以下快捷链接（切勿外传）：", magic); }
 });
@@ -1058,6 +1071,13 @@ document.getElementById("importFile").addEventListener("change", e => {
     } catch { alert("JSON 格式无效"); }
   };
   r.readAsText(f); e.target.value = "";
+});
+
+// Auto-pull latest read state when switching back to tab on another device
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && syncCfg.gistId && syncCfg.token && !pushTimer && Date.now() - lastSyncMs > 15000) {
+    fetchFromGist(false);
+  }
 });
 
 // Boot
