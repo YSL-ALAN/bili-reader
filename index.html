@@ -1,0 +1,1070 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="稍后再看">
+<meta name="referrer" content="no-referrer">
+<title>B站稍后再看总览 · 三端同步版</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --surface-soft: #f9fafb;
+    --border: #e5e7eb;
+    --border-soft: #eef0f3;
+    --text: #1f2329;
+    --text-2: #525a66;
+    --text-3: #86909c;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --accent-border: #bfdbfe;
+    --ok: #15803d;
+    --ok-soft: #f0fdf4;
+    --ok-border: #bbf7d0;
+    --warn: #b45309;
+    --warn-soft: #fffbeb;
+    --warn-border: #fde68a;
+    --danger: #b91c1c;
+    --danger-soft: #fef2f2;
+    --danger-border: #fecaca;
+    --purple: #6d28d9;
+    --purple-soft: #f5f3ff;
+    --purple-border: #ddd6fe;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Google Sans', 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+    font-size: 15px;
+    line-height: 1.68;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* Top sticky bar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+  }
+  .topbar-inner {
+    max-width: 1440px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .header-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .brand-title {
+    font-size: 18px;
+    font-weight: 600;
+    margin: 0;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .sync-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-soft);
+    color: var(--text-2);
+    cursor: pointer;
+  }
+  .sync-pill.ok { background: var(--ok-soft); border-color: var(--ok-border); color: var(--ok); }
+  .sync-pill.busy { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
+  .sync-pill.err { background: var(--danger-soft); border-color: var(--danger-border); color: var(--danger); }
+
+  .progress-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .progress-stat { font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+  .progress-stat span { color: var(--accent); }
+  .progress-bar { width: 130px; height: 8px; border-radius: 999px; background: #e5e7eb; overflow: hidden; }
+  .progress-fill { height: 100%; width: 0%; background: var(--ok); border-radius: 999px; transition: width 0.25s ease; }
+
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-family: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .btn:hover { background: var(--surface-soft); border-color: #cbd5e1; }
+  .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn-primary:hover { background: #1d4ed8; border-color: #1d4ed8; }
+
+  /* Filter strip */
+  .controls-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .search-input {
+    flex: 1 1 200px;
+    min-width: 160px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 14px;
+    font-family: inherit;
+    background: var(--surface);
+    color: var(--text);
+  }
+  .search-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1); }
+  .select-box {
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+    font-family: inherit;
+    background: var(--surface);
+    color: var(--text);
+    max-width: 210px;
+  }
+
+  .pills-scroll {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .pills-scroll::-webkit-scrollbar { display: none; }
+  .pill {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-2);
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-family: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .pill.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 500;
+  }
+  .pill.tier-must.active { background: #d97706; border-color: #d97706; }
+  .pill.tier-fable.active { background: var(--purple); border-color: var(--purple); }
+  .pill.tier-clear.active { background: #475569; border-color: #475569; }
+
+  /* Main container */
+  .main {
+    max-width: 1440px;
+    margin: 16px auto 48px;
+    padding: 0 20px;
+  }
+  .pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 14px 0;
+    font-size: 13.5px;
+    color: var(--text-2);
+  }
+  .pager-btns { display: flex; gap: 6px; }
+
+  /* Spacious card list (Desktop 2-col inside card; Mobile 1-col stacked) */
+  .card-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .vcard {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 20px;
+    display: grid;
+    grid-template-columns: 290px minmax(0, 1fr);
+    gap: 22px;
+    transition: opacity 0.2s, border-color 0.2s, background 0.2s;
+  }
+  .vcard.is-read {
+    background: #fafafa;
+    border-color: var(--border-soft);
+  }
+  .vcard.is-read .v-body,
+  .vcard.is-read .v-cover-wrap {
+    opacity: 0.52;
+  }
+  .vcard.is-drop {
+    border-left: 4px solid #ef4444;
+  }
+  .vcard.is-star {
+    border-left: 4px solid #f59e0b;
+  }
+
+  /* Left column: cover + title + HUGE easy-tap action bar */
+  .v-left {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .v-cover-wrap {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #eef2f7;
+    border: 1px solid var(--border-soft);
+  }
+  .v-cover-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .v-cover-fallback {
+    display: none;
+    width: 100%;
+    height: 100%;
+    padding: 12px;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    color: var(--text-2);
+    font-size: 13px;
+    gap: 4px;
+  }
+  .dur-badge {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    background: rgba(15, 23, 42, 0.82);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 2px 7px;
+    border-radius: 6px;
+  }
+  .idx-badge {
+    position: absolute;
+    left: 8px;
+    top: 8px;
+    background: rgba(15, 23, 42, 0.72);
+    color: #fff;
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 6px;
+  }
+  .v-title {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--text);
+    display: block;
+  }
+  .v-title:hover { color: var(--accent); }
+  .v-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    font-size: 12.5px;
+    color: var(--text-3);
+    line-height: 1.4;
+  }
+
+  /* Huge touch-friendly action bar */
+  .action-bar {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 8px;
+    margin-top: 2px;
+  }
+  .act-read {
+    min-height: 44px;
+    border-radius: 10px;
+    border: 1.5px solid #cbd5e1;
+    background: #ffffff;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: all 0.14s ease;
+  }
+  .act-read:hover { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+  .act-read.active {
+    background: var(--ok);
+    border-color: var(--ok);
+    color: #ffffff;
+  }
+  .act-icon {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 11px;
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    color: var(--text-2);
+    font-size: 14px;
+    font-family: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.14s ease;
+  }
+  .act-icon.star-btn.active { background: var(--warn-soft); border-color: #f59e0b; color: #b45309; font-weight: 600; }
+  .act-icon.drop-btn.active { background: var(--danger-soft); border-color: #ef4444; color: var(--danger); font-weight: 600; }
+
+  /* Right column: AI Summary + tags + comments */
+  .v-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+  .badges-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .badge {
+    font-size: 12px;
+    font-weight: 500;
+    padding: 2px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-soft);
+    color: var(--text-2);
+  }
+  .b-sub { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
+  .b-asr { background: var(--ok-soft); border-color: var(--ok-border); color: var(--ok); }
+  .b-meta { background: var(--warn-soft); border-color: var(--warn-border); color: var(--warn); }
+  .b-tier-must { background: #fef3c7; border-color: #f59e0b; color: #92400e; font-weight: 600; }
+  .b-tier-fable { background: var(--purple-soft); border-color: var(--purple-border); color: var(--purple); font-weight: 600; }
+  .b-tier-clear { background: #f1f5f9; border-color: #cbd5e1; color: #475569; }
+
+  .one-liner {
+    margin: 0;
+    font-size: 15.5px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.65;
+  }
+  .hl-list {
+    margin: 0;
+    padding-left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    color: #2c3440;
+  }
+  .hl-list li { line-height: 1.68; }
+  .angle-box {
+    background: var(--surface-soft);
+    border-left: 3px solid var(--accent);
+    padding: 9px 13px;
+    border-radius: 0 8px 8px 0;
+    font-size: 14px;
+    color: var(--text-2);
+  }
+  .angle-label { font-weight: 600; color: var(--accent); margin-right: 6px; }
+
+  .extras {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  details {
+    border: 1px solid var(--border-soft);
+    border-radius: 10px;
+    background: var(--surface-soft);
+    padding: 8px 12px;
+  }
+  summary {
+    cursor: pointer;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--text-2);
+    user-select: none;
+  }
+  .comment-list {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .comment-item {
+    background: #fff;
+    border: 1px solid var(--border-soft);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 13.5px;
+    line-height: 1.62;
+  }
+  .comment-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text-3);
+    margin-bottom: 4px;
+  }
+  .outline-list { margin-top: 8px; font-size: 13.5px; display: flex; flex-direction: column; gap: 6px; }
+  .ts-link { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; background: var(--accent-soft); padding: 1px 6px; border-radius: 4px; margin-right: 6px; }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    z-index: 60;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #fff;
+    border-radius: 16px;
+    max-width: 520px;
+    width: 100%;
+    padding: 22px 24px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .modal h2 { margin: 0; font-size: 18px; }
+  .modal p { margin: 0; font-size: 13.5px; color: var(--text-2); line-height: 1.65; }
+  .field-label { font-size: 13px; font-weight: 600; margin-bottom: 4px; display: block; }
+  .field-input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+  .empty-state {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 40px 20px;
+    text-align: center;
+    color: var(--text-2);
+  }
+
+  /* Mobile layout */
+  @media (max-width: 820px) {
+    .topbar { padding: 10px 14px; }
+    .brand-title { font-size: 16px; }
+    .main { padding: 0 12px; margin-top: 12px; }
+    .vcard {
+      grid-template-columns: 1fr;
+      padding: 14px;
+      gap: 14px;
+    }
+    .v-title { font-size: 16.5px; }
+    .progress-bar { width: 90px; }
+    .hide-sm { display: none; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="header-row">
+      <div class="brand-title">
+        <span>B站稍后再看总览</span>
+        <button id="syncPill" class="sync-pill" type="button" title="点击配置三端云同步">☁️ 未连接云同步</button>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-stat">已读 <span id="readCount">0</span> / <span id="totalCount">0</span> (<span id="readPct">0%</span>)</div>
+        <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+        <button id="btnPull" class="btn" type="button" title="从云端拉取最新进度">↻ 同步</button>
+        <button id="btnSettings" class="btn" type="button">⚙ 同步/备份</button>
+      </div>
+    </div>
+
+    <div class="controls-row">
+      <input id="searchInput" class="search-input" type="search" placeholder="搜索标题、UP主、AI总结、热评…">
+      <select id="clusterSelect" class="select-box">
+        <option value="all">全部主题聚类</option>
+      </select>
+      <select id="sortSelect" class="select-box">
+        <option value="added_desc">收藏时间：新→旧</option>
+        <option value="added_asc">收藏时间：旧→新</option>
+        <option value="views_desc">播放量：高→低</option>
+        <option value="dur_asc">时长：短→长</option>
+        <option value="dur_desc">时长：长→短</option>
+      </select>
+    </div>
+
+    <div class="pills-scroll" id="statusPills">
+      <button class="pill active" data-status="unread" type="button">未读</button>
+      <button class="pill" data-status="all" type="button">全部</button>
+      <button class="pill" data-status="read" type="button">已读</button>
+      <button class="pill" data-status="star" type="button">★ 留存 (<span id="starCnt">0</span>)</button>
+      <button class="pill" data-status="drop" type="button">🗑 待清 (<span id="dropCnt">0</span>)</button>
+      <span style="color:#cbd5e1;padding:0 2px;">|</span>
+      <button class="pill tier-must" data-tier="必看精选" type="button">🔥 必看精选</button>
+      <button class="pill tier-fable" data-tier="Fable素材" type="button">✍️ Fable素材</button>
+      <button class="pill tier-clear" data-tier="看完摘要可清" type="button">🧹 看完摘要可清</button>
+    </div>
+  </div>
+</header>
+
+<main class="main">
+  <div id="pagerTop" class="pager"></div>
+  <div id="cardList" class="card-list"></div>
+  <div id="pagerBottom" class="pager"></div>
+</main>
+
+<!-- Cloud Sync & Backup Modal -->
+<div id="syncModal" class="modal-backdrop">
+  <div class="modal">
+    <h2>☁️ 三端同步设置（手机 / 家里 / 公司）</h2>
+    <p>状态存储在你名下的 <strong>GitHub 私有 Gist</strong>，彻底跟着账号走、不跟浏览器走。只需在三端各自粘贴一次仅勾选 <code>gist</code> 权限的 Token，以后点击“已读 / 留存 / 待清” 1 秒自动同步。</p>
+    <div>
+      <label class="field-label" for="inpGistId">私有 Gist ID</label>
+      <input id="inpGistId" class="field-input" type="text" placeholder="bf1180d432fe41ee981e54343cb0c682">
+    </div>
+    <div>
+      <label class="field-label" for="inpToken">GitHub Token（仅需 gist 权限）</label>
+      <input id="inpToken" class="field-input" type="password" placeholder="ghp_... 或 github_pat_...">
+    </div>
+    <p style="font-size:12.5px;color:#64748b;">💡 <a href="https://github.com/settings/tokens/new?scopes=gist&description=bili-watchlater-sync" target="_blank" rel="noopener">点这里 10 秒生成只勾 gist 的最小权限 Token →</a>（不碰你任何代码仓库）</p>
+    <div id="syncMsg" style="font-size:13px;color:#15803d;"></div>
+    <div class="modal-actions">
+      <button id="btnExport" class="btn" type="button">导出 JSON 备份</button>
+      <button id="btnImport" class="btn" type="button">导入 JSON</button>
+      <input id="importFile" type="file" accept=".json" style="display:none">
+      <button id="btnCopyMagic" class="btn" type="button" title="复制带配置参数的快捷登录链接，发给自己手机一键打开">复制手机一键链接</button>
+      <button id="btnCloseModal" class="btn" type="button">关闭</button>
+      <button id="btnSaveSync" class="btn btn-primary" type="button">保存并拉取同步</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const DEFAULT_GIST_ID = "bf1180d432fe41ee981e54343cb0c682";
+const EMBEDDED_ITEMS = null;
+const PAGE_SIZE = 30;
+
+const LS_CFG = "bili_v2_sync_cfg";
+const LS_STATE = "bili_v2_local_state";
+
+let ITEMS = Array.isArray(EMBEDDED_ITEMS) ? EMBEDDED_ITEMS : [];
+let SEARCH_INDEX = [];
+
+let syncCfg = { gistId: DEFAULT_GIST_ID, token: "" };
+let userState = { read: new Set(), star: new Set(), drop: new Set(), updatedAt: "" };
+let ui = { q: "", status: "unread", tier: "all", cluster: "all", sort: "added_desc", page: 1 };
+let pushTimer = null;
+
+function loadLocal() {
+  try {
+    const c = JSON.parse(localStorage.getItem(LS_CFG) || "{}");
+    if (c.gistId) syncCfg.gistId = c.gistId;
+    if (c.token) syncCfg.token = c.token;
+  } catch {}
+  try {
+    const s = JSON.parse(localStorage.getItem(LS_STATE) || "{}");
+    (s.read || []).forEach(b => userState.read.add(b));
+    (s.star || []).forEach(b => userState.star.add(b));
+    (s.drop || []).forEach(b => userState.drop.add(b));
+    // Also migrate legacy localStorage readSet if present
+    const legacy = JSON.parse(localStorage.getItem("bili_watch_later_helium_v1_read") || "[]");
+    if (Array.isArray(legacy)) legacy.forEach(b => userState.read.add(b));
+  } catch {}
+  // Bootstrap from URL hash (#g=...&t=...) then immediately scrub hash from address bar!
+  if (location.hash && location.hash.includes("t=")) {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const g = params.get("g"), t = params.get("t");
+    if (g) syncCfg.gistId = g.trim();
+    if (t) syncCfg.token = t.trim();
+    saveCfg();
+    try { history.replaceState(null, "", location.pathname + location.search); } catch {}
+  }
+}
+
+function saveCfg() {
+  localStorage.setItem(LS_CFG, JSON.stringify(syncCfg));
+}
+function saveLocalState() {
+  userState.updatedAt = new Date().toISOString();
+  localStorage.setItem(LS_STATE, JSON.stringify({
+    read: [...userState.read],
+    star: [...userState.star],
+    drop: [...userState.drop],
+    updated_at: userState.updatedAt
+  }));
+}
+
+function setSyncStatus(cls, text) {
+  const el = document.getElementById("syncPill");
+  el.className = "sync-pill " + (cls || "");
+  el.textContent = text;
+}
+
+async function fetchFromGist(loadDataToo = false) {
+  if (!syncCfg.gistId || !syncCfg.token) {
+    setSyncStatus("", "☁️ 未连接云同步（点此配置）");
+    if (!ITEMS.length) openModal("请先填入 GitHub Token 以从私有 Gist 加载你的 690 条数据并开启三端同步。");
+    return false;
+  }
+  setSyncStatus("busy", "☁️ 同步中…");
+  try {
+    const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(syncCfg.gistId)}`, {
+      headers: {
+        "Authorization": `Bearer ${syncCfg.token}`,
+        "Accept": "application/vnd.github+json"
+      },
+      cache: "no-store"
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const gist = await res.json();
+
+    // Load data if cloud shell mode (ITEMS empty)
+    if (loadDataToo && !ITEMS.length && gist.files && gist.files["bili_data.json"]) {
+      const f = gist.files["bili_data.json"];
+      let rawText = f.content || "";
+      if (f.truncated && f.raw_url) {
+        const rr = await fetch(f.raw_url, { cache: "no-store" });
+        rawText = await rr.text();
+      }
+      const parsed = JSON.parse(rawText);
+      if (Array.isArray(parsed)) {
+        ITEMS = parsed;
+        initIndexAndClusters();
+      }
+    }
+
+    // Merge remote state safely (union? wait: allow unchecking! Use remote if remote exists & newer or first pull)
+    if (gist.files && gist.files["bili_state.json"]) {
+      const sf = gist.files["bili_state.json"];
+      const remote = JSON.parse(sf.content || "{}");
+      if (Array.isArray(remote.read)) {
+        // On explicit pull or initial load, trust remote state (unless local has unsynced legacy items on empty remote)
+        if (remote.read.length === 0 && userState.read.size > 0 && !remote.updated_at) {
+          schedulePush();
+        } else {
+          userState.read = new Set(remote.read || []);
+          userState.star = new Set(remote.star || []);
+          userState.drop = new Set(remote.drop || []);
+          userState.updatedAt = remote.updated_at || "";
+          saveLocalState();
+        }
+      }
+    }
+    const tStr = new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+    setSyncStatus("ok", `☁️ 已同步 ${tStr}`);
+    render();
+    return true;
+  } catch (err) {
+    setSyncStatus("err", "☁️ 同步失败（点此检查）");
+    console.error(err);
+    return false;
+  }
+}
+
+function schedulePush() {
+  saveLocalState();
+  if (!syncCfg.gistId || !syncCfg.token) return;
+  setSyncStatus("busy", "☁️ 准备上传…");
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(pushToGist, 700);
+}
+
+async function pushToGist() {
+  if (!syncCfg.gistId || !syncCfg.token) return;
+  setSyncStatus("busy", "☁️ 上传中…");
+  try {
+    const payload = {
+      files: {
+        "bili_state.json": {
+          content: JSON.stringify({
+            read: [...userState.read],
+            star: [...userState.star],
+            drop: [...userState.drop],
+            updated_at: new Date().toISOString()
+          })
+        }
+      }
+    };
+    const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(syncCfg.gistId)}`, {
+      method: "PATCH",
+      headers: {
+        "Authorization": `Bearer ${syncCfg.token}`,
+        "Accept": "application/vnd.github+json",
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const tStr = new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+    setSyncStatus("ok", `☁️ 已同步 ${tStr}`);
+  } catch (err) {
+    setSyncStatus("err", "☁️ 上传失败（本地已存）");
+    console.error(err);
+  }
+}
+
+function esc(s) {
+  return String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+}
+function fmtViews(n) {
+  n = Number(n || 0);
+  if (n >= 1e8) return (n / 1e8).toFixed(1) + "亿";
+  if (n >= 1e4) return (n / 1e4).toFixed(1) + "万";
+  return String(n);
+}
+function fmtTs(sec) {
+  sec = Math.max(0, Math.floor(Number(sec || 0)));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return h ? `${h}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}` : `${m}:${String(s).padStart(2,"0")}`;
+}
+
+function initIndexAndClusters() {
+  SEARCH_INDEX = ITEMS.map(it => {
+    const cmTxt = (it.cm || []).map(c => c.message || "").join(" ");
+    return (it.t + " " + it.u + " " + it.c + " " + it.s + " " + it.cl + " " + it.tr + " " + it.ol1 + " " + (it.hl||[]).join(" ") + " " + it.ang + " " + it.bai + " " + cmTxt).toLowerCase();
+  });
+  const sel = document.getElementById("clusterSelect");
+  sel.innerHTML = `<option value="all">全部主题聚类 (${ITEMS.length})</option>`;
+  const cm = new Map();
+  ITEMS.forEach(it => cm.set(it.cl || "其他", (cm.get(it.cl || "其他") || 0) + 1));
+  [...cm.entries()].sort((a,b) => b[1] - a[1]).forEach(([k, cnt]) => {
+    const o = document.createElement("option");
+    o.value = k;
+    o.textContent = `${k} (${cnt})`;
+    sel.appendChild(o);
+  });
+}
+
+function getFiltered() {
+  const q = ui.q.trim().toLowerCase();
+  const terms = q ? q.split(/\s+/).filter(Boolean) : [];
+  const res = [];
+  for (let i = 0; i < ITEMS.length; i++) {
+    const it = ITEMS[i];
+    const isR = userState.read.has(it.b);
+    const isS = userState.star.has(it.b);
+    const isD = userState.drop.has(it.b);
+    if (ui.status === "unread" && isR) continue;
+    if (ui.status === "read" && !isR) continue;
+    if (ui.status === "star" && !isS) continue;
+    if (ui.status === "drop" && !isD) continue;
+    if (ui.tier !== "all" && it.tr !== ui.tier) continue;
+    if (ui.cluster !== "all" && (it.cl || "其他") !== ui.cluster) continue;
+    if (terms.length && !terms.every(t => SEARCH_INDEX[i].includes(t))) continue;
+    res.push(it);
+  }
+  res.sort((a, b) => {
+    switch (ui.sort) {
+      case "added_asc": return a.at - b.at;
+      case "views_desc": return b.v - a.v;
+      case "dur_desc": return b.ds - a.ds;
+      case "dur_asc": return a.ds - b.ds;
+      default: return b.at - a.at;
+    }
+  });
+  return res;
+}
+
+function updateStats() {
+  const t = ITEMS.length, d = userState.read.size;
+  const pct = t ? ((d / t) * 100).toFixed(1) : "0.0";
+  document.getElementById("readCount").textContent = d;
+  document.getElementById("totalCount").textContent = t;
+  document.getElementById("readPct").textContent = pct + "%";
+  document.getElementById("progressFill").style.width = pct + "%";
+  document.getElementById("starCnt").textContent = userState.star.size;
+  document.getElementById("dropCnt").textContent = userState.drop.size;
+}
+
+function renderPager(el, total, page, totalPages) {
+  if (!total) { el.innerHTML = ""; return; }
+  const s = (page - 1) * PAGE_SIZE + 1, e = Math.min(total, page * PAGE_SIZE);
+  el.innerHTML = `
+    <div>显示第 <strong>${s}–${e}</strong> 条（共 <strong>${total}</strong> 条 · 第 ${page}/${totalPages} 页）</div>
+    <div class="pager-btns">
+      <button class="btn" data-p="1" ${page<=1?"disabled":""}>首页</button>
+      <button class="btn" data-p="${page-1}" ${page<=1?"disabled":""}>上一页</button>
+      <button class="btn" data-p="${page+1}" ${page>=totalPages?"disabled":""}>下一页</button>
+      <button class="btn" data-p="${totalPages}" ${page>=totalPages?"disabled":""}>末页</button>
+    </div>`;
+  el.querySelectorAll("button[data-p]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const p = Number(btn.dataset.p);
+      if (p >= 1 && p <= totalPages && p !== ui.page) {
+        ui.page = p; render(); window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    });
+  });
+}
+
+function renderCard(it, idx) {
+  const isR = userState.read.has(it.b);
+  const isS = userState.star.has(it.b);
+  const isD = userState.drop.has(it.b);
+  const url = `https://www.bilibili.com/video/${esc(it.b)}`;
+
+  let srcBadge = `<span class="badge b-meta">简介/热评整理</span>`;
+  if (it.src === "subtitle_helium") srcBadge = `<span class="badge b-sub">官方字幕 · Helium</span>`;
+  else if (it.src === "funasr_helium") srcBadge = `<span class="badge b-asr">RTX5060 FunASR · Helium</span>`;
+
+  let tierClass = "b-tier-clear";
+  if (it.tr === "必看精选") tierClass = "b-tier-must";
+  else if (it.tr === "Fable素材") tierClass = "b-tier-fable";
+
+  const bodyHtml = it.ol1 ? `
+    <p class="one-liner">${esc(it.ol1)}</p>
+    ${(it.hl && it.hl.length) ? `<ul class="hl-list">${it.hl.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+    ${it.ang ? `<div class="angle-box"><span class="angle-label">视角 / 灵感</span>${esc(it.ang)}</div>` : ""}
+  ` : `<p class="one-liner">${esc(it.bai || it.desc || "暂无摘要，可点封面直接跳转 B 站查看。")}</p>`;
+
+  let extras = "";
+  if (it.cm && it.cm.length) {
+    const maxLike = Math.max(...it.cm.map(c => c.like || 0));
+    extras += `<details><summary>热评 Top ${it.cm.length}（最高 ${maxLike} 赞）</summary><div class="comment-list">${it.cm.map(c => `<div class="comment-item"><div class="comment-meta"><span>${esc(c.author||"匿名")}</span><span>👍 ${c.like||0}</span></div><div>${esc(c.message||"")}</div></div>`).join("")}</div></details>`;
+  }
+  if (it.out && it.out.length) {
+    const chHtml = it.out.map(ch => {
+      const l = ch.ts ? `<a class="ts-link" href="${url}?t=${Math.floor(ch.ts)}" target="_blank" rel="noopener">${fmtTs(ch.ts)}</a>` : "";
+      return `<div>${l}<strong>${esc(ch.title||"章节")}</strong></div>`;
+    }).join("");
+    extras += `<details><summary>时间轴跳转（${it.out.length} 章）</summary><div class="outline-list">${chHtml}</div></details>`;
+  }
+
+  return `
+    <article class="vcard ${isR?"is-read":""} ${isS?"is-star":""} ${isD?"is-drop":""}" data-bv="${esc(it.b)}">
+      <div class="v-left">
+        <a class="v-cover-wrap" href="${url}" target="_blank" rel="noopener">
+          ${it.cv ? `<img class="v-cover-img" src="${esc(it.cv)}" loading="lazy" referrerpolicy="no-referrer" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">` : ""}
+          <div class="v-cover-fallback" ${it.cv ? "" : 'style="display:flex"'}><span>${esc(it.cl)}</span><span>${esc(it.u)}</span></div>
+          <span class="idx-badge">#${idx}</span>
+          <span class="dur-badge">${esc(it.d)}</span>
+        </a>
+        <a class="v-title" href="${url}" target="_blank" rel="noopener">${esc(it.t)}</a>
+        <div class="v-meta">
+          <span>${esc(it.u)}</span>
+          <span>${fmtViews(it.v)}播放</span>
+          <span>${esc(it.a)}</span>
+        </div>
+        <div class="action-bar">
+          <button class="act-read ${isR?"active":""}" data-act="read" type="button">${isR ? "✓ 已读" : "○ 标为已读"}</button>
+          <button class="act-icon star-btn ${isS?"active":""}" data-act="star" type="button" title="标星留存">${isS ? "★" : "☆"}</button>
+          <button class="act-icon drop-btn ${isD?"active":""}" data-act="drop" type="button" title="标记待回B站清空">🗑</button>
+        </div>
+      </div>
+      <div class="v-body">
+        <div class="badges-row">
+          <span class="badge ${tierClass}">${esc(it.tr)}</span>
+          <span class="badge">${esc(it.cl)}</span>
+          ${srcBadge}
+        </div>
+        ${bodyHtml}
+        ${extras ? `<div class="extras">${extras}</div>` : ""}
+      </div>
+    </article>`;
+}
+
+function render() {
+  updateStats();
+  const listEl = document.getElementById("cardList");
+  if (!ITEMS.length) {
+    listEl.innerHTML = `<div class="empty-state">尚未加载数据。请点击右上角 <strong>☁️ 同步/备份</strong> 填入你的 GitHub Token 从私有 Gist 拉取数据。</div>`;
+    document.getElementById("pagerTop").innerHTML = "";
+    document.getElementById("pagerBottom").innerHTML = "";
+    return;
+  }
+  const filtered = getFiltered();
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  if (ui.page > totalPages) ui.page = totalPages;
+  const start = (ui.page - 1) * PAGE_SIZE;
+  const pageItems = filtered.slice(start, start + PAGE_SIZE);
+
+  renderPager(document.getElementById("pagerTop"), filtered.length, ui.page, totalPages);
+  renderPager(document.getElementById("pagerBottom"), filtered.length, ui.page, totalPages);
+
+  if (!pageItems.length) {
+    listEl.innerHTML = `<div class="empty-state">当前筛选条件下没有条目了。</div>`;
+    return;
+  }
+  listEl.innerHTML = pageItems.map((it, i) => renderCard(it, start + i + 1)).join("");
+}
+
+// Single delegated click listener for buttery-smooth instant button response!
+document.getElementById("cardList").addEventListener("click", e => {
+  const btn = e.target.closest("button[data-act]");
+  if (!btn) return;
+  const card = btn.closest("article[data-bv]");
+  if (!card) return;
+  const bv = card.dataset.bv;
+  const act = btn.dataset.act;
+
+  if (act === "read") {
+    const nowRead = !userState.read.has(bv);
+    if (nowRead) userState.read.add(bv); else userState.read.delete(bv);
+    card.classList.toggle("is-read", nowRead);
+    btn.classList.toggle("active", nowRead);
+    btn.textContent = nowRead ? "✓ 已读" : "○ 标为已读";
+  } else if (act === "star") {
+    const nowStar = !userState.star.has(bv);
+    if (nowStar) { userState.star.add(bv); userState.drop.delete(bv); } else userState.star.delete(bv);
+    card.classList.toggle("is-star", nowStar);
+    card.classList.remove("is-drop");
+    btn.classList.toggle("active", nowStar);
+    btn.textContent = nowStar ? "★" : "☆";
+    card.querySelector(".drop-btn")?.classList.remove("active");
+  } else if (act === "drop") {
+    const nowDrop = !userState.drop.has(bv);
+    if (nowDrop) { userState.drop.add(bv); userState.star.delete(bv); userState.read.add(bv); } else userState.drop.delete(bv);
+    card.classList.toggle("is-drop", nowDrop);
+    if (nowDrop) {
+      card.classList.add("is-read");
+      card.classList.remove("is-star");
+      const rb = card.querySelector(".act-read");
+      if (rb) { rb.classList.add("active"); rb.textContent = "✓ 已读"; }
+      const sb = card.querySelector(".star-btn");
+      if (sb) { sb.classList.remove("active"); sb.textContent = "☆"; }
+    }
+    btn.classList.toggle("active", nowDrop);
+  }
+  updateStats();
+  schedulePush();
+});
+
+// Filters
+let stTimer = null;
+document.getElementById("searchInput").addEventListener("input", e => {
+  clearTimeout(stTimer); stTimer = setTimeout(() => { ui.q = e.target.value; ui.page = 1; render(); }, 150);
+});
+document.getElementById("clusterSelect").addEventListener("change", e => { ui.cluster = e.target.value; ui.page = 1; render(); });
+document.getElementById("sortSelect").addEventListener("change", e => { ui.sort = e.target.value; ui.page = 1; render(); });
+document.getElementById("statusPills").addEventListener("click", e => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  if (btn.dataset.status) {
+    document.querySelectorAll("#statusPills button[data-status]").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    ui.status = btn.dataset.status;
+    ui.page = 1;
+    render();
+  } else if (btn.dataset.tier) {
+    const same = ui.tier === btn.dataset.tier;
+    document.querySelectorAll("#statusPills button[data-tier]").forEach(b => b.classList.remove("active"));
+    if (same) { ui.tier = "all"; } else { btn.classList.add("active"); ui.tier = btn.dataset.tier; }
+    ui.page = 1;
+    render();
+  }
+});
+
+// Modal logic
+function openModal(msg = "") {
+  document.getElementById("inpGistId").value = syncCfg.gistId || DEFAULT_GIST_ID;
+  document.getElementById("inpToken").value = syncCfg.token || "";
+  document.getElementById("syncMsg").textContent = msg;
+  document.getElementById("syncModal").classList.add("open");
+}
+function closeModal() { document.getElementById("syncModal").classList.remove("open"); }
+document.getElementById("btnSettings").addEventListener("click", () => openModal());
+document.getElementById("syncPill").addEventListener("click", () => openModal());
+document.getElementById("btnCloseModal").addEventListener("click", closeModal);
+document.getElementById("btnPull").addEventListener("click", () => fetchFromGist(true));
+document.getElementById("btnSaveSync").addEventListener("click", async () => {
+  syncCfg.gistId = document.getElementById("inpGistId").value.trim();
+  syncCfg.token = document.getElementById("inpToken").value.trim();
+  saveCfg();
+  const ok = await fetchFromGist(true);
+  if (ok) {
+    document.getElementById("syncMsg").textContent = "✓ 连接成功，已同步云端最新进度！";
+    setTimeout(closeModal, 600);
+  } else {
+    document.getElementById("syncMsg").textContent = "✗ 连接失败，请检查 Gist ID 和 Token（需勾选 gist 权限）。";
+  }
+});
+document.getElementById("btnCopyMagic").addEventListener("click", async () => {
+  const g = document.getElementById("inpGistId").value.trim();
+  const t = document.getElementById("inpToken").value.trim();
+  if (!g || !t) { document.getElementById("syncMsg").textContent = "请先填好 Gist ID 和 Token。"; return; }
+  const magic = `${location.origin}${location.pathname}#g=${encodeURIComponent(g)}&t=${encodeURIComponent(t)}`;
+  try { await navigator.clipboard.writeText(magic); document.getElementById("syncMsg").textContent = "✓ 已复制手机一键链接（切勿发给他人，打开后会自动清除地址栏参数）。"; }
+  catch { prompt("手动复制以下快捷链接（切勿外传）：", magic); }
+});
+document.getElementById("btnExport").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify({ read: [...userState.read], star: [...userState.star], drop: [...userState.drop], exported_at: new Date().toISOString() }, null, 2)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "bili_state_backup.json"; a.click(); URL.revokeObjectURL(a.href);
+});
+document.getElementById("btnImport").addEventListener("click", () => document.getElementById("importFile").click());
+document.getElementById("importFile").addEventListener("change", e => {
+  const f = e.target.files?.[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const obj = JSON.parse(String(r.result || "{}"));
+      (obj.read || obj.read_bvids || []).forEach(b => userState.read.add(b));
+      (obj.star || []).forEach(b => userState.star.add(b));
+      (obj.drop || []).forEach(b => userState.drop.add(b));
+      schedulePush(); render();
+      document.getElementById("syncMsg").textContent = `✓ 已导入，当前已读 ${userState.read.size} 条。`;
+    } catch { alert("JSON 格式无效"); }
+  };
+  r.readAsText(f); e.target.value = "";
+});
+
+// Boot
+loadLocal();
+if (ITEMS.length) initIndexAndClusters();
+render();
+fetchFromGist(true);
+</script>
+</body>
+</html>
